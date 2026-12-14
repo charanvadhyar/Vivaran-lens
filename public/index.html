@@ -3,92 +3,96 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#FBFCFE">
+  <meta name="theme-color" content="#FCFBF8">
   <title>Vivaran Lens</title>
-  <meta name="description" content="Photograph a problem from your notebook and watch it explained on a blackboard, in your language.">
+  <meta name="description" content="Photograph a problem you are stuck on and watch it worked out step by step, in your language.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400;600&family=Anek+Latin:wght@400;500;600;700&family=Anek+Tamil:wght@400;600&family=Anek+Telugu:wght@400;600&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Kavivanar&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@400;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- The notebook page: where the student's doubt and their answers live -->
-  <div class="page">
-    <header class="page-head">
-      <span class="name">Vivaran Lens</span>
-      <time class="date" id="date"></time>
-    </header>
+  <!-- Layer 0: the Paperlike light canvas (Ask and Check) -->
+  <div class="canvas">
+    <header class="mast"><span class="wordmark">Vivaran Lens</span></header>
 
     <main id="ask">
-      <h1>Which problem are you stuck on?</h1>
-
-      <div class="finder" id="finder" data-state="idle">
+      <div class="scan" id="finder" data-state="idle">
         <video id="video" playsinline muted hidden></video>
         <img id="shot" alt="Your photo of the problem" hidden>
-        <div class="brackets" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <div class="finder-idle">
-          <button id="openCamera" class="finder-btn" type="button">Open camera</button>
-          <label class="finder-link" for="photo">or choose a photo</label>
+        <div class="crop" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="scan-idle">
+          <button id="openCamera" class="scan-btn" type="button">Open camera</button>
+          <label class="scan-link" for="photo">Or choose a photo</label>
         </div>
         <button id="shutter" class="shutter" type="button" aria-label="Take photo"></button>
-        <button id="retake" class="finder-btn retake" type="button">Retake</button>
+        <button id="retake" class="chip" type="button">Retake</button>
         <input id="photo" class="sr" type="file" accept="image/*">
       </div>
-      <p id="ocrStatus" class="pencil" role="status" aria-live="polite"></p>
+      <div class="ocr-line" aria-hidden="true"><i id="ocrStroke"></i></div>
+      <p id="ocrStatus" class="graphite" role="status" aria-live="polite"></p>
 
-      <label class="label" for="question">The problem</label>
-      <textarea id="question" class="ink" rows="4" maxlength="2000" spellcheck="false" placeholder="Photograph it, or write it here"></textarea>
-
-      <fieldset class="langs">
-        <legend class="label">Explain it in</legend>
-        <label><input type="radio" name="lang" value="en" checked><span>English</span></label>
-        <label><input type="radio" name="lang" value="te"><span lang="te">తెలుగు</span></label>
-        <label><input type="radio" name="lang" value="hi"><span lang="hi">हिन्दी</span></label>
-        <label><input type="radio" name="lang" value="ta"><span lang="ta">தமிழ்</span></label>
-      </fieldset>
-
-      <label class="aloud"><input id="voice" type="checkbox" checked> Read it aloud</label>
-
-      <button id="go" class="go" type="button">Explain on the board</button>
-      <p id="status" class="pencil" role="status" aria-live="polite"></p>
+      <label class="sr" for="question">Your problem</label>
+      <textarea id="question" class="script" rows="3" maxlength="2000" spellcheck="false" placeholder="Photograph your doubt, or write it here"></textarea>
     </main>
 
     <main id="check" hidden>
       <div class="check-head">
-        <h1>Check yourself</h1>
-        <span id="marks" class="marks" hidden></span>
+        <p id="asked" class="script asked"></p>
+        <span id="score" class="score-pill" hidden></span>
       </div>
-      <p id="asked" class="ink asked"></p>
       <ol id="quiz" class="quiz"></ol>
-      <div class="after">
-        <button id="watchAgain" class="text-btn" type="button">Watch it again</button>
-        <button id="another" class="go" type="button">Ask another doubt</button>
-      </div>
     </main>
-
-    <footer class="pencil small">
-      Demo for the iQOO Builders Cup 2026. Your phone reads the photo and Claude writes the lesson. Running the model on the phone itself comes next.
-    </footer>
   </div>
 
-  <!-- The blackboard: where the explanation is written -->
-  <section id="boardScreen" class="board" hidden aria-label="Explanation">
-    <div class="board-top">
-      <button id="closeBoard" class="chalk-btn" type="button">‹ Notebook</button>
-      <span id="notice" class="board-note" hidden>Sample lesson, no Claude key yet</span>
-    </div>
-    <canvas id="board"></canvas>
-    <p id="caption" class="caption" aria-live="polite"></p>
-    <div class="ledge" aria-hidden="true"></div>
-    <div class="tray">
-      <button id="toQuiz" class="chalk-btn solid wide" type="button" hidden>Check yourself</button>
-      <div class="tray-row">
-        <button id="prev" class="chalk-btn" type="button" aria-label="Previous step">‹</button>
-        <button id="playPause" class="chalk-btn grow" type="button">Pause</button>
-        <button id="next" class="chalk-btn" type="button" aria-label="Next step">›</button>
-        <button id="replay" class="chalk-btn" type="button">Replay</button>
+  <!-- Floating dock for Ask -->
+  <div class="dockwrap" id="askDock">
+    <p id="error" class="err" role="alert" hidden></p>
+    <div class="dock glass-light">
+      <fieldset class="seg" id="seg">
+        <legend class="sr">Explain it in</legend>
+        <span class="thumb" aria-hidden="true"></span>
+        <label><input type="radio" name="lang" value="en" checked><span>English</span></label>
+        <label><input type="radio" name="lang" value="te"><span lang="te">తెలుగు</span></label>
+        <label><input type="radio" name="lang" value="hi"><span lang="hi">हिंदी</span></label>
+        <label><input type="radio" name="lang" value="ta"><span lang="ta">தமிழ்</span></label>
+      </fieldset>
+      <div class="dock-row">
+        <button id="voice" class="toggle" type="button" aria-pressed="true">
+          <svg viewBox="0 0 20 16" width="20" height="16" aria-hidden="true"><path d="M2 6v4M6 3v10M10 1v14M14 4v8M18 6.5v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span>Read it aloud</span><b id="voiceState">On</b>
+        </button>
+        <button id="go" class="cta" type="button">Explain on the board →</button>
       </div>
-      <div id="dots" class="ticks" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <!-- Floating footer for Check -->
+  <div class="dockwrap" id="checkDock" hidden>
+    <div class="dock glass-light pair">
+      <button id="watchAgain" class="ghost" type="button">↺ Watch it again</button>
+      <button id="another" class="cta" type="button">+ Ask another doubt</button>
+    </div>
+  </div>
+
+  <!-- Layer 1: the Math Notes dark slate (Watch) -->
+  <section id="boardScreen" class="slate" hidden aria-label="Explanation">
+    <div class="slate-top">
+      <button id="closeBoard" class="glass-dark note-btn" type="button">← Note</button>
+      <span id="lessonTitle" class="lesson-title"></span>
+    </div>
+    <p id="notice" class="banner" hidden>Sample lesson. The server has no Claude key yet, so this is not an answer to your question.</p>
+    <canvas id="board"></canvas>
+    <div class="slate-bottom">
+      <p id="caption" class="glass-dark caption" aria-live="polite"></p>
+      <button id="toQuiz" class="check-cta" type="button" hidden>Check yourself →</button>
+      <div class="glass-dark transport">
+        <div id="dots" class="ticks"></div>
+        <button id="prev" type="button" aria-label="Previous step"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.2v14H6zM19 5 9.5 12 19 19Z"/></svg></button>
+        <button id="playPause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ppIcon" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+        <button id="next" type="button" aria-label="Next step"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 5H18v14h-2.2zM5 5l9.5 7L5 19Z"/></svg></button>
+        <button id="replay" type="button" aria-label="Replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M5 12a7 7 0 1 0 2.2-5.1M4 4v4h4"/></svg></button>
+      </div>
     </div>
   </section>
 

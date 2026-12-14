@@ -52,21 +52,21 @@ The endpoint is public and spends your Claude key on every request. Set a spend 
 
 ## Interface
 
-Two surfaces, one idea: the student's side is a ruled notebook page, the teacher's side is a blackboard.
+Built to the "Paperlike & Math Notes" design specification: two layers on a vertical axis.
 
-- **Notebook:** the photo is stuck onto the page, the problem is written in blue ink on the rules, and the chosen language is circled in red pen.
-- **Blackboard:** the explanation is written in chalk, step by step, with the controls on the chalk ledge.
-- **Marked work:** quiz answers get a tick or cross in the margin and the score is circled at the top, the way a teacher marks a notebook.
+- **Ask, on the light matte canvas:** an unruled page with a scan card (idle, live with crop brackets, captured), a graphite line that fills as the phone reads the photo, and the problem as editable cobalt text. A frosted dock floats at the bottom with the language pill, the read-aloud toggle and the "Explain on the board" button. Errors appear in red pencil above the dock.
+- **Watch, on the dark slate:** slides up over the canvas. The problem is restated, then each step is appended below the last, written character by character with amber headings and white working; the final answer is boxed in four amber strokes. Narration is spoken and shown in a frosted caption, with tappable progress ticks and transport controls in a floating pill.
+- **Check, back on the canvas:** two multiple-choice questions marked on the phone: the pick turns cobalt, a tick or cross lands in the gutter, the right option is underlined, the reason expands, and a score pill appears once both are answered.
 
-Type is the Anek family (one design across Latin, Telugu, Devanagari and Tamil) with Kalam for handwriting.
+Type: Kalam, Noto Sans Telugu, Noto Sans Devanagari and Kavivanar for content; Plus Jakarta Sans for controls. `prefers-reduced-motion` swaps the writing animation for instant reveals and keeps the narration.
 
 ## Project layout
 
 ```
 public/index.html   the single page
 public/app.js       viewfinder, OCR, request, marked quiz
-public/player.js    blackboard animation and narration
-public/style.css    the notebook page and the blackboard
+public/player.js    slate writing animation and narration
+public/style.css    design tokens, the light canvas and the dark slate
 lib/explain.js      prompt, model call, validation of the returned scene
 lib/sample.js       built-in example for sample mode
 api/explain.js      Vercel function wrapper
@@ -90,7 +90,7 @@ The scene format the model returns, and the player draws:
 
 - The team has earlier, separate experience building an educational animation renderer. None of that code is in this repository; everything here was written during the Cup.
 - [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0) for in-browser text recognition, loaded from a CDN.
-- [Kalam](https://fonts.google.com/specimen/Kalam) and [Anek](https://fonts.google.com/?query=Anek) typefaces (SIL Open Font License), loaded from Google Fonts.
+- Kalam, Kavivanar, Noto Sans (Telugu, Devanagari, Tamil) and Plus Jakarta Sans typefaces (SIL Open Font License), loaded from Google Fonts.
 
 ## Licence
 
