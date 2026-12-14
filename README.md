@@ -52,11 +52,13 @@ The endpoint is public and spends your Claude key on every request. Set a spend 
 
 ## Interface
 
-Built to the "Paperlike & Math Notes" design specification: two layers on a vertical axis.
+Built to the "Paperlike & Math Notes" design specification and its HTML prototype: two layers on a vertical axis.
 
-- **Ask, on the light matte canvas:** an unruled page with a scan card (idle, live with crop brackets, captured), a graphite line that fills as the phone reads the photo, and the problem as editable cobalt text. A frosted dock floats at the bottom with the language pill, the read-aloud toggle and the "Explain on the board" button. Errors appear in red pencil above the dock.
-- **Watch, on the dark slate:** slides up over the canvas. The problem is restated, then each step is appended below the last, written character by character with amber headings and white working; the final answer is boxed in four amber strokes. Narration is spoken and shown in a frosted caption, with tappable progress ticks and transport controls in a floating pill.
-- **Check, back on the canvas:** two multiple-choice questions marked on the phone: the pick turns cobalt, a tick or cross lands in the gutter, the right option is underlined, the reason expands, and a score pill appears once both are answered.
+- **Ask, on the light matte canvas:** a dotted matte page under a thin note header. The scan card sits in a white frame with three states (idle, live with crop brackets and a cancel button, captured with a Retake chip); a graphite pencil stroke fills as the phone reads the photo; the problem is editable cobalt text. A frosted dock floats at the bottom with the segmented language pill, the read-aloud toggle and the "Explain on the board" button. Errors appear in a red-pencil callout above the dock.
+- **Watch, on the dark slate:** slides up over the canvas. The problem is restated, then each step is appended below the last, written character by character with amber headings and white working; the final answer is boxed in four amber strokes. Narration is spoken and shown in a frosted caption with a mute button, above a transport pill with tappable progress ticks.
+- **Check, back on the canvas:** two multiple-choice questions marked on the phone: the pick turns cobalt, a drawn tick or cross lands in the gutter, the right option is underlined, the reason expands, and a score pill appears once both are answered.
+
+Where the two references disagree, the specification wins: language and score use the circle-free pill and badge, not the prototype's marker loops. The prototype's simulated parts (canned lessons, quick-scan chips, fake camera sheet, device frame and inspector) are not part of the app; lessons come from Claude.
 
 Type: Kalam, Noto Sans Telugu, Noto Sans Devanagari and Kavivanar for content; Plus Jakarta Sans for controls. `prefers-reduced-motion` swaps the writing animation for instant reveals and keeps the narration.
 

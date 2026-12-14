@@ -8,90 +8,130 @@
   <meta name="description" content="Photograph a problem you are stuck on and watch it worked out step by step, in your language.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Kavivanar&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@400;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Kavivanar&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@400;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- dry-pencil grain for graphite and red-pencil strokes -->
+  <svg width="0" height="0" class="sr" aria-hidden="true"><defs>
+    <filter id="dry-pencil-grain" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="2" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="0.95" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs></svg>
+
   <!-- Layer 0: the Paperlike light canvas (Ask and Check) -->
   <div class="canvas">
-    <header class="mast"><span class="wordmark">Vivaran Lens</span></header>
+    <header class="chrome">
+      <span class="crumb"><svg id="crumbIcon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5a2 2 0 012-2h5l2 2h5a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V5z"/></svg><span id="crumbText">New doubt</span></span>
+      <span class="tool"><i id="toolDot"></i><span id="toolText">Smart Script</span></span>
+    </header>
 
     <main id="ask">
-      <div class="scan" id="finder" data-state="idle">
-        <video id="video" playsinline muted hidden></video>
-        <img id="shot" alt="Your photo of the problem" hidden>
-        <div class="crop" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <div class="scan-idle">
-          <button id="openCamera" class="scan-btn" type="button">Open camera</button>
-          <label class="scan-link" for="photo">Or choose a photo</label>
+      <div class="scan-frame">
+        <div class="scan" id="finder" data-state="idle">
+          <video id="video" playsinline muted hidden></video>
+          <div class="crop" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="scan-idle">
+            <button id="openCamera" class="scan-btn" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3.5"/></svg>
+              <span>Open camera</span>
+            </button>
+            <label class="scan-link" for="photo">Or choose a photo</label>
+          </div>
+          <button id="cancelCamera" class="scan-x" type="button" aria-label="Cancel camera">✕</button>
+          <button id="shutter" class="shutter" type="button" aria-label="Take photo"><span></span></button>
+          <div class="scan-shot">
+            <div class="shot-well"><img id="shot" alt="Your photo of the problem"><span id="shotTag" class="shot-tag">Cropped to frame</span></div>
+            <button id="retake" class="chip" type="button">Retake</button>
+          </div>
+          <input id="photo" class="sr" type="file" accept="image/*">
         </div>
-        <button id="shutter" class="shutter" type="button" aria-label="Take photo"></button>
-        <button id="retake" class="chip" type="button">Retake</button>
-        <input id="photo" class="sr" type="file" accept="image/*">
+        <div class="ocr" id="ocr" hidden>
+          <p id="ocrStatus" class="graphite" role="status" aria-live="polite"></p>
+          <svg viewBox="0 0 320 8" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M 2 4 Q 80 2.2, 160 4.6 T 318 3.8" class="ocr-track"/>
+            <path id="ocrStroke" d="M 2 4 Q 80 2.2, 160 4.6 T 318 3.8" class="ocr-stroke" filter="url(#dry-pencil-grain)"/>
+          </svg>
+        </div>
       </div>
-      <div class="ocr-line" aria-hidden="true"><i id="ocrStroke"></i></div>
-      <p id="ocrStatus" class="graphite" role="status" aria-live="polite"></p>
 
-      <label class="sr" for="question">Your problem</label>
-      <textarea id="question" class="script" rows="3" maxlength="2000" spellcheck="false" placeholder="Photograph your doubt, or write it here"></textarea>
+      <div class="problem-head">
+        <label for="question" class="eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Your problem • tap to edit or type</label>
+        <button id="clear" class="clear" type="button">Clear</button>
+      </div>
+      <textarea id="question" class="script" rows="2" maxlength="2000" spellcheck="false" placeholder="Write or type your math or science doubt here..."></textarea>
     </main>
 
     <main id="check" hidden>
       <div class="check-head">
-        <p id="asked" class="script asked"></p>
+        <div>
+          <span class="eyebrow">Your doubt</span>
+          <p id="asked" class="script asked"></p>
+        </div>
         <span id="score" class="score-pill" hidden></span>
       </div>
       <ol id="quiz" class="quiz"></ol>
     </main>
   </div>
 
-  <!-- Floating dock for Ask -->
+  <!-- Floating PencilKit dock for Ask -->
   <div class="dockwrap" id="askDock">
-    <p id="error" class="err" role="alert" hidden></p>
+    <div id="error" class="err" role="alert" hidden>
+      <svg viewBox="0 0 20 26" aria-hidden="true"><path d="M 10 3 L 9.6 16" filter="url(#dry-pencil-grain)"/><circle cx="9.6" cy="21.8" r="2"/></svg>
+      <p id="errorText"></p>
+    </div>
     <div class="dock glass-light">
-      <fieldset class="seg" id="seg">
-        <legend class="sr">Explain it in</legend>
-        <span class="thumb" aria-hidden="true"></span>
-        <label><input type="radio" name="lang" value="en" checked><span>English</span></label>
-        <label><input type="radio" name="lang" value="te"><span lang="te">తెలుగు</span></label>
-        <label><input type="radio" name="lang" value="hi"><span lang="hi">हिंदी</span></label>
-        <label><input type="radio" name="lang" value="ta"><span lang="ta">தமிழ்</span></label>
-      </fieldset>
+      <div class="dock-langs">
+        <span class="dock-label" id="segLabel">Explain in:</span>
+        <fieldset class="seg" id="seg" aria-labelledby="segLabel">
+          <span class="thumb" aria-hidden="true"></span>
+          <label><input type="radio" name="lang" value="en" checked><span>English</span></label>
+          <label><input type="radio" name="lang" value="te"><span lang="te">తెలుగు</span></label>
+          <label><input type="radio" name="lang" value="hi"><span lang="hi">हिन्दी</span></label>
+          <label><input type="radio" name="lang" value="ta"><span lang="ta">தமிழ்</span></label>
+        </fieldset>
+      </div>
       <div class="dock-row">
         <button id="voice" class="toggle" type="button" aria-pressed="true">
-          <svg viewBox="0 0 20 16" width="20" height="16" aria-hidden="true"><path d="M2 6v4M6 3v10M10 1v14M14 4v8M18 6.5v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <span>Read it aloud</span><b id="voiceState">On</b>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="wave" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/><path class="mute" d="M23 9l-6 6M17 9l6 6"/></svg>
+          <span>Read aloud: <b id="voiceState">On</b></span>
         </button>
-        <button id="go" class="cta" type="button">Explain on the board →</button>
+        <button id="go" class="cta" type="button"><span id="goText">Explain on the board</span><span class="arrow" aria-hidden="true">→</span></button>
       </div>
     </div>
   </div>
 
-  <!-- Floating footer for Check -->
+  <!-- Floating action bar for Check -->
   <div class="dockwrap" id="checkDock" hidden>
     <div class="dock glass-light pair">
-      <button id="watchAgain" class="ghost" type="button">↺ Watch it again</button>
-      <button id="another" class="cta" type="button">+ Ask another doubt</button>
+      <button id="watchAgain" class="ghost" type="button"><span aria-hidden="true">↺</span> Watch it again</button>
+      <button id="another" class="cobalt" type="button"><span aria-hidden="true">+</span> Ask another doubt</button>
     </div>
   </div>
 
   <!-- Layer 1: the Math Notes dark slate (Watch) -->
   <section id="boardScreen" class="slate" hidden aria-label="Explanation">
     <div class="slate-top">
-      <button id="closeBoard" class="glass-dark note-btn" type="button">← Note</button>
-      <span id="lessonTitle" class="lesson-title"></span>
+      <button id="closeBoard" class="glass-dark note-btn" type="button"><span aria-hidden="true">←</span> Note</button>
+      <span class="lesson-title"><i aria-hidden="true"></i><span id="lessonTitle"></span></span>
     </div>
-    <p id="notice" class="banner" hidden>Sample lesson. The server has no Claude key yet, so this is not an answer to your question.</p>
+    <p id="notice" class="banner" hidden><strong>Sample lesson:</strong> the server has no Claude API key configured, so this is a sample walkthrough rather than an answer to the question you asked.</p>
     <canvas id="board"></canvas>
     <div class="slate-bottom">
-      <p id="caption" class="glass-dark caption" aria-live="polite"></p>
-      <button id="toQuiz" class="check-cta" type="button" hidden>Check yourself →</button>
+      <button id="toQuiz" class="check-cta" type="button" hidden>Check yourself <span aria-hidden="true">→</span></button>
+      <div class="glass-dark caption">
+        <p id="caption" aria-live="polite"></p>
+        <button id="mute" type="button" aria-label="Turn narration off">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="wave" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/><path class="mute" d="M23 9l-6 6M17 9l6 6"/></svg>
+        </button>
+      </div>
       <div class="glass-dark transport">
-        <div id="dots" class="ticks"></div>
-        <button id="prev" type="button" aria-label="Previous step"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.2v14H6zM19 5 9.5 12 19 19Z"/></svg></button>
-        <button id="playPause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ppIcon" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
-        <button id="next" type="button" aria-label="Next step"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 5H18v14h-2.2zM5 5l9.5 7L5 19Z"/></svg></button>
-        <button id="replay" type="button" aria-label="Replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M5 12a7 7 0 1 0 2.2-5.1M4 4v4h4"/></svg></button>
+        <div id="dots" class="ticks" aria-label="Step progress"></div>
+        <button id="prev" type="button" aria-label="Previous step"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+        <button id="playPause" class="play" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ppIcon" d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg></button>
+        <button id="next" type="button" aria-label="Next step"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+        <button id="replay" type="button" aria-label="Replay lesson"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5"/></svg></button>
       </div>
     </div>
   </section>

@@ -1,11 +1,12 @@
 // SlatePlayer: writes a lesson onto the dark Math Notes slate, frame after frame, and narrates it
 // with the phone's own speech engine. Frames append vertically; the view follows the writing.
 const SPEECH_LANG = { en: 'en-IN', hi: 'hi-IN', te: 'te-IN', ta: 'ta-IN' };
-const INK = { amber: '#FFB800', white: '#F6F7F9', aura: '#FFE3A1', top: '#15171C', bottom: '#0D0E12' };
-const FONT = '"Kalam", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Tamil", cursive, sans-serif';
+const INK = { amber: '#FFB800', white: '#F6F7F9', label: 'rgba(255,255,255,.45)', rule: 'rgba(255,255,255,.07)', aura: '#FFF9E6' };
+const GLOW = { [INK.amber]: ['rgba(255,184,0,.28)', 14], [INK.white]: ['rgba(246,247,249,.12)', 10] };
+const SCRIPT = '"Kalam", "Noto Sans Telugu", "Noto Sans Devanagari", "Kavivanar", "Noto Sans Tamil", cursive, sans-serif';
+const CHROME = '"Plus Jakarta Sans", "Inter", system-ui, sans-serif';
 const CHAR_MS = 32;     // writing speed
 const BOX_MS = 340;     // four strokes around the final answer
-const SIZE = 22, LEAD = 34;
 
 export class SlatePlayer {
   constructor(canvas, { onStep = () => {}, onCaption = () => {}, onEnd = () => {}, onState = () => {} } = {}) {
@@ -33,13 +34,13 @@ export class SlatePlayer {
   get speechAvailable() { return 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window; }
   get atEnd() { return this.index === this.frames.length - 1 && this.frameDone; }
 
-  load(scene, lang = 'en') {
+  load(scene, lang = 'en', { label = 'Your problem' } = {}) {
     this.stopSpeech();
     this.lang = lang;
     this.frames = [];
-    if (scene.question) this.frames.push({ kind: 'intro', heading: '', lines: [scene.question], narration: '' });
+    if (scene.question) this.frames.push({ kind: 'intro', label, lines: [scene.question], narration: '', caption: scene.question });
     for (const s of scene.steps) this.frames.push({ kind: 'step', heading: s.heading, lines: s.lines, narration: s.narration });
-    if (scene.final_answer) this.frames.push({ kind: 'answer', heading: '', lines: [scene.final_answer], narration: '' });
+    if (scene.final_answer) this.frames.push({ kind: 'answer', lines: [scene.final_answer], narration: '', caption: scene.final_answer });
     this.index = 0; this.chars = 0; this.box = 0; this.scroll = 0; this.frameDone = false;
     this.resize();
   }
@@ -62,20 +63,21 @@ export class SlatePlayer {
 
   restart() { this.playing = true; this.cb.onState(true); this.startFrame(0); }
   seek(i) { this.playing = true; this.cb.onState(true); this.startFrame(Math.max(0, Math.min(this.frames.length - 1, i))); }
+  setVoice(on) { this.voice = on; if (!on) this.stopSpeech(); }
 
   startFrame(i) {
     const token = ++this.token;
     this.index = i;
     const frame = this.frames[i];
     this.chars = 0; this.box = 0; this.frameDone = false;
-    this.total = frame.rows.reduce((n, r) => n + r.text.length, 0);
+    this.total = frame.rows.reduce((n, r) => n + (r.instant ? 0 : r.text.length), 0);
     this.started = performance.now();
     this.writeMs = this.reduced ? 0 : (this.total * CHAR_MS) / this.speed;
     this.boxMs = frame.kind === 'answer' && !this.reduced ? BOX_MS / this.speed : 0;
     this.holdMs = (frame.kind === 'step' ? 500 : 1100) / this.speed;
     this.speechDone = false;
     this.cb.onStep(i, this.frames.length);
-    this.cb.onCaption(frame.narration);
+    this.cb.onCaption(frame.narration || frame.caption || '');
     this.stopSpeech();
 
     const done = () => { if (token === this.token) this.speechDone = true; };
@@ -86,9 +88,9 @@ export class SlatePlayer {
       u.lang = SPEECH_LANG[this.lang] || 'en-IN';
       const match = speechSynthesis.getVoices().find((v) => v.lang?.replace('_', '-').toLowerCase().startsWith(u.lang.slice(0, 2)));
       if (match) u.voice = match;
-      u.rate = Math.min(2, this.speed);
+      u.rate = Math.min(2, 0.98 * this.speed);
       u.onend = done;
-      u.onerror = () => setTimeout(done, readMs);   // no voice pack for this language
+      u.onerror = () => setTimeout(done, readMs);   // no voice pack, or narration switched off
       speechSynthesis.speak(u);
       setTimeout(done, readMs * 2 + 5000);          // some Android builds never fire onend
     } else {
@@ -130,36 +132,41 @@ export class SlatePlayer {
     this.draw(true);
   }
 
-  // Measure every frame once: each row gets a font, a colour and a y position in lesson space.
+  // Measure every frame once: each row gets a font, a colour and a position in lesson space.
   layout() {
     const { ctx, w } = this;
     if (!w) return;
-    this.pad = Math.max(20, Math.min(40, w * 0.06));
+    this.pad = w >= 520 ? 32 : 24;
     const maxWidth = Math.min(w - this.pad * 2, 640);
-    let y = 14;
+    let y = 20;
     for (const frame of this.frames) {
       frame.rows = [];
       frame.top = y;
-      const add = (text, font, color, lead) => {
+      const add = (text, font, color, lead, x = 0, extra = {}) => {
         ctx.font = font;
-        for (const part of wrap(ctx, text, maxWidth)) { y += lead; frame.rows.push({ text: part, font, color, y, width: ctx.measureText(part).width }); }
+        ctx.letterSpacing = extra.spacing || '0px';
+        for (const part of wrap(ctx, text, maxWidth - x)) { y += lead; frame.rows.push({ text: part, font, color, x, y, width: ctx.measureText(part).width, ...extra }); }
+        ctx.letterSpacing = '0px';
       };
       if (frame.kind === 'intro') {
-        for (const line of frame.lines) add(line, `400 ${SIZE - 2}px ${FONT}`, INK.white, LEAD - 3);
-        y += 14;
+        add(frame.label.toUpperCase(), `600 10.5px ${CHROME}`, INK.label, 14, 0, { instant: true, spacing: '1px' });
+        y += 2;
+        for (const line of frame.lines) add(line, `700 22px ${SCRIPT}`, INK.white, 30);
+        y += 16;
+        frame.ruleY = y;
       } else if (frame.kind === 'step') {
-        y += 10;
-        add(frame.heading, `700 ${SIZE}px ${FONT}`, INK.amber, LEAD);
-        for (const line of frame.lines) add(line, `400 ${SIZE}px ${FONT}`, INK.white, LEAD);
-        y += 8;
+        y += 20;
+        add(frame.heading, `700 19.5px ${SCRIPT}`, INK.amber, 27);
+        y += 4;
+        for (const line of frame.lines) add(line, `400 21px ${SCRIPT}`, INK.white, 34, 14, { spacing: '0.5px' });
       } else {
-        y += 30;
-        frame.boxTop = y - 4;
-        for (const line of frame.lines) add(line, `700 ${SIZE + 4}px ${FONT}`, INK.amber, LEAD + 6);
-        frame.boxWidth = Math.min(maxWidth, Math.max(...frame.rows.map((r) => r.width)) + 36);
-        y += 18;
-        frame.boxBottom = y;
+        y += 28;
+        const top = y;
         y += 12;
+        for (const line of frame.lines) add(line, `700 24px ${SCRIPT}`, INK.white, 36, 24, { spacing: '0.5px' });
+        y += 20;
+        frame.boxRect = { x: 0, y: top, w: Math.min(maxWidth, Math.max(...frame.rows.map((r) => r.width)) + 48), h: y - top };
+        y += 16;
       }
       frame.bottom = y;
     }
@@ -169,64 +176,78 @@ export class SlatePlayer {
     const { ctx, w, h, dpr } = this;
     if (!w) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, INK.top); bg.addColorStop(1, INK.bottom);
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
+    ctx.clearRect(0, 0, w, h);                      // the slate's own background shows through
     const current = this.frames[this.index];
     if (!current?.rows) return;
 
     // Find where the pen is, then keep it in view.
     let budget = this.frameDone ? Infinity : this.chars;
-    let penY = current.top + LEAD;
-    for (const row of current.rows) { if (budget <= 0) break; penY = row.y; budget -= row.text.length; }
-    if (current.kind === 'answer' && (this.box > 0 || this.frameDone)) penY = current.boxBottom;
-    const target = Math.max(0, penY + 28 - h);
-    this.scroll = settle || this.reduced ? target : this.scroll + (target - this.scroll) * 0.14;
+    let penY = current.top + 30;
+    for (const row of current.rows) { if (row.instant) { penY = row.y; continue; } if (budget <= 0) break; penY = row.y; budget -= row.text.length; }
+    if (current.kind === 'answer' && (this.box > 0 || this.frameDone)) penY = current.boxRect.y + current.boxRect.h;
+    const target = Math.max(0, penY + 56 - h);
+    this.scroll = settle || this.reduced ? target : this.scroll + (target - this.scroll) * 0.22;
     ctx.translate(this.pad, -this.scroll);
     ctx.textBaseline = 'alphabetic';
 
     let pen = null;
     this.frames.forEach((frame, fi) => {
       if (fi > this.index) return;
-      let left = fi < this.index || this.frameDone ? Infinity : this.chars;
-      const inset = frame.kind === 'answer' ? 18 : 0;
+      const complete = fi < this.index || this.frameDone;
+      let left = complete ? Infinity : this.chars;
       for (const row of frame.rows) {
-        if (left <= 0) break;
-        const shown = left >= row.text.length ? row.text : row.text.slice(0, left);
-        left -= row.text.length;
+        if (!row.instant && left <= 0) break;
+        const shown = row.instant || left >= row.text.length ? row.text : row.text.slice(0, left);
+        if (!row.instant) left -= row.text.length;
         ctx.font = row.font;
+        ctx.letterSpacing = row.spacing || '0px';
         ctx.fillStyle = row.color;
-        ctx.shadowColor = row.color === INK.amber ? 'rgba(255,184,0,.45)' : 'transparent';
-        ctx.shadowBlur = row.color === INK.amber ? 10 : 0;
-        ctx.fillText(shown, inset, row.y);
-        if (fi === this.index && left < 0) pen = { x: inset + ctx.measureText(shown).width, y: row.y };
+        const glow = GLOW[row.color];
+        ctx.shadowColor = glow ? glow[0] : 'transparent';
+        ctx.shadowBlur = glow ? glow[1] : 0;
+        ctx.fillText(shown, row.x, row.y);
+        if (fi === this.index && !row.instant && left < 0) pen = { x: row.x + ctx.measureText(shown).width, y: row.y };
       }
-      ctx.shadowBlur = 0;
+      ctx.shadowBlur = 0; ctx.letterSpacing = '0px';
+      if (frame.kind === 'intro' && (complete || this.chars >= this.total)) {
+        ctx.fillStyle = INK.rule;
+        ctx.fillRect(0, frame.ruleY, Math.min(w - this.pad * 2, 640), 1);
+      }
       if (frame.kind === 'answer') {
-        const p = fi < this.index || this.frameDone ? 1 : this.box;
-        if (p > 0) strokeBox(ctx, 0, frame.boxTop, frame.boxWidth, frame.boxBottom - frame.boxTop, p);
+        const p = complete ? 1 : this.box;
+        if (p > 0) strokeBox(ctx, frame.boxRect, p);
       }
     });
 
     // Pencil contact aura: a warm dot leading the character being written.
     if (pen && this.playing) {
-      ctx.shadowColor = INK.aura; ctx.shadowBlur = 14; ctx.fillStyle = INK.aura;
-      ctx.beginPath(); ctx.arc(pen.x + 6, pen.y - SIZE * 0.32, 4, 0, Math.PI * 2); ctx.fill();
+      const pulse = 0.84 + 0.4 * Math.abs(Math.sin(performance.now() / 270));
+      ctx.shadowColor = 'rgba(255,184,0,.92)'; ctx.shadowBlur = 13; ctx.fillStyle = INK.aura;
+      ctx.beginPath(); ctx.arc(pen.x + 7, pen.y - 7, 4 * pulse, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0;
     }
   }
 }
 
-// Four sequential rounded strokes: top, right, bottom, left.
-function strokeBox(ctx, x, y, w, h, progress) {
-  const sides = [[x, y, x + w, y], [x + w, y, x + w, y + h], [x + w, y + h, x, y + h], [x, y + h, x, y]];
-  ctx.strokeStyle = INK.amber; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-  ctx.shadowColor = 'rgba(255,184,0,.45)'; ctx.shadowBlur = 8;
-  sides.forEach(([x1, y1, x2, y2], i) => {
+// Four sequential hand-set strokes: top, right, bottom, left. Each is a shallow curve, not a ruled line.
+function strokeBox(ctx, { x, y, w, h }, progress) {
+  const sides = [
+    [x + 4, y + 7, x + w / 2, y + 3, x + w - 4, y + 6],
+    [x + w - 5, y + 5, x + w - 3, y + h / 2, x + w - 6, y + h - 6],
+    [x + w - 5, y + h - 7, x + w / 2, y + h - 3, x + 5, y + h - 6],
+    [x + 6, y + h - 6, x + 4, y + h / 2, x + 6, y + 5],
+  ];
+  ctx.strokeStyle = INK.amber; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.shadowColor = 'rgba(255,184,0,.45)'; ctx.shadowBlur = 10;
+  sides.forEach(([x1, y1, cx, cy, x2, y2], i) => {
     const p = Math.max(0, Math.min(1, progress * 4 - i));
     if (!p) return;
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 + (x2 - x1) * p, y1 + (y2 - y1) * p); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1, y1);
+    for (let t = 0.05; t <= p + 1e-6; t += 0.05) {
+      const u = 1 - t;
+      ctx.lineTo(u * u * x1 + 2 * u * t * cx + t * t * x2, u * u * y1 + 2 * u * t * cy + t * t * y2);
+    }
+    ctx.stroke();
   });
   ctx.shadowBlur = 0;
 }
@@ -237,7 +258,7 @@ function wrap(ctx, text, maxWidth) {
   if (ctx.measureText(whole).width <= maxWidth) return [whole];   // keep hand-set spacing, e.g. matrix rows
   const out = [];
   let line = '';
-  for (const word of String(text || '').split(/\s+/).filter(Boolean)) {
+  for (const word of whole.split(/\s+/)) {
     const trial = line ? `${line} ${word}` : word;
     if (line && ctx.measureText(trial).width > maxWidth) { out.push(line); line = word; }
     else line = trial;
