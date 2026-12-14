@@ -1,7 +1,7 @@
 // BoardPlayer: draws a scene as a blackboard animation on a canvas and narrates it with the phone's own speech engine.
 const SPEECH_LANG = { en: 'en-IN', hi: 'hi-IN', te: 'te-IN', ta: 'ta-IN' };
-const COLORS = { bg: '#0b0d10', chalk: '#ffd54a', text: '#f4f6f8', dim: '#8792a0', accent: '#4fd1a5', rule: '#1b2129' };
-const FONT = '"Kalam", "Noto Sans", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Tamil", system-ui, sans-serif';
+const COLORS = { bg: '#17332B', chalk: '#F2CF63', text: '#F4F1E4', dim: 'rgba(244,241,228,.5)', accent: '#A9DCF5', rule: 'rgba(244,241,228,.22)' };
+const FONT = '"Kalam", "Anek Telugu", "Anek Devanagari", "Anek Tamil", system-ui, sans-serif';
 
 export class BoardPlayer {
   constructor(canvas, { onStep = () => {}, onCaption = () => {}, onEnd = () => {}, onState = () => {} } = {}) {
@@ -71,7 +71,7 @@ export class BoardPlayer {
     this.writeMs = Math.min(14000, Math.max(1800, Math.max(spoken * 55, chars * 45))) / this.speed;
     this.holdMs = (frame.kind === 'step' ? 700 : 1600) / this.speed;
     this.cb.onStep(this.index, this.frames.length);
-    this.cb.onCaption(frame.narration || (frame.kind === 'answer' ? frame.lines[0] : ''));
+    this.cb.onCaption(frame.narration);
     this.stopSpeech();
 
     if (this.voice && this.speechAvailable && frame.narration) {
@@ -126,8 +126,8 @@ export class BoardPlayer {
     const frame = this.frames[Math.min(this.index, this.frames.length - 1)];
     if (!frame) return;
 
-    const pad = Math.round(w * 0.07);
-    const unit = Math.max(15, Math.min(24, w / 17));
+    const pad = Math.round(Math.min(w * 0.07, 48));
+    const unit = Math.max(16, Math.min(30, w / 16, h / 15));
     ctx.textBaseline = 'alphabetic';
 
     // step counter
@@ -152,7 +152,7 @@ export class BoardPlayer {
 
     const total = rows.reduce((n, r) => n + r.text.length, 0) || 1;
     let budget = this.playing || this.progress > 0 ? Math.ceil(total * this.progress) : total;
-    let y = pad + unit * 1.9;
+    let y = pad + unit * 0.9;
     let cursor = null;
     let boxTop = null;
     for (const row of rows) {

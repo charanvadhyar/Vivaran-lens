@@ -3,84 +3,94 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0d10">
-  <title>Vivaran Lens: point at a doubt, get an animated explanation</title>
-  <meta name="description" content="Photograph a textbook question and watch a short narrated blackboard explanation in your language.">
+  <meta name="theme-color" content="#FBFCFE">
+  <title>Vivaran Lens</title>
+  <meta name="description" content="Photograph a problem from your notebook and watch it explained on a blackboard, in your language.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400;600&family=Anek+Latin:wght@400;500;600;700&family=Anek+Tamil:wght@400;600&family=Anek+Telugu:wght@400;600&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <div class="brand"><span class="dot" aria-hidden="true"></span>Vivaran Lens</div>
-    <span class="tag">early demo</span>
-  </header>
+  <!-- The notebook page: where the student's doubt and their answers live -->
+  <div class="page">
+    <header class="page-head">
+      <span class="name">Vivaran Lens</span>
+      <time class="date" id="date"></time>
+    </header>
 
-  <main>
-    <!-- 1. Capture -->
-    <section id="capture" class="card">
-      <h1>Stuck on a problem?</h1>
-      <p class="lead">Point your phone at it. Get a short narrated blackboard explanation in your language, then check yourself.</p>
+    <main id="ask">
+      <h1>Which problem are you stuck on?</h1>
 
-      <label class="snap" for="photo">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9Zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg>
-        <span id="snapLabel">Photograph the question</span>
-      </label>
-      <input id="photo" type="file" accept="image/*" capture="environment" hidden>
-
-      <figure id="previewWrap" hidden>
-        <img id="preview" alt="Your photo of the question">
-        <figcaption id="ocrStatus" role="status" aria-live="polite"></figcaption>
-      </figure>
-
-      <label class="field" for="question">Question <span class="hint">edit if the camera misread something, or just type it</span></label>
-      <textarea id="question" rows="4" maxlength="2000" placeholder="e.g. Find the eigenvalues of A = [[2, 1], [1, 2]]"></textarea>
-
-      <div class="row">
-        <label class="field grow" for="language">Explain in
-          <select id="language">
-            <option value="en">English</option>
-            <option value="te">తెలుగు (Telugu)</option>
-            <option value="hi">हिन्दी (Hindi)</option>
-            <option value="ta">தமிழ் (Tamil)</option>
-          </select>
-        </label>
-        <label class="check"><input id="voice" type="checkbox" checked> Voice</label>
+      <div class="finder" id="finder" data-state="idle">
+        <video id="video" playsinline muted hidden></video>
+        <img id="shot" alt="Your photo of the problem" hidden>
+        <div class="brackets" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="finder-idle">
+          <button id="openCamera" class="finder-btn" type="button">Open camera</button>
+          <label class="finder-link" for="photo">or choose a photo</label>
+        </div>
+        <button id="shutter" class="shutter" type="button" aria-label="Take photo"></button>
+        <button id="retake" class="finder-btn retake" type="button">Retake</button>
+        <input id="photo" class="sr" type="file" accept="image/*">
       </div>
+      <p id="ocrStatus" class="pencil" role="status" aria-live="polite"></p>
 
-      <button id="go" class="primary" type="button">Explain it</button>
-      <p id="status" class="status" role="status" aria-live="polite"></p>
-    </section>
+      <label class="label" for="question">The problem</label>
+      <textarea id="question" class="ink" rows="4" maxlength="2000" spellcheck="false" placeholder="Photograph it, or write it here"></textarea>
 
-    <!-- 2. Watch -->
-    <section id="watch" class="card" hidden>
-      <p id="notice" class="notice" hidden></p>
-      <div class="board-wrap">
-        <canvas id="board" aria-label="Animated explanation"></canvas>
+      <fieldset class="langs">
+        <legend class="label">Explain it in</legend>
+        <label><input type="radio" name="lang" value="en" checked><span>English</span></label>
+        <label><input type="radio" name="lang" value="te"><span lang="te">తెలుగు</span></label>
+        <label><input type="radio" name="lang" value="hi"><span lang="hi">हिन्दी</span></label>
+        <label><input type="radio" name="lang" value="ta"><span lang="ta">தமிழ்</span></label>
+      </fieldset>
+
+      <label class="aloud"><input id="voice" type="checkbox" checked> Read it aloud</label>
+
+      <button id="go" class="go" type="button">Explain on the board</button>
+      <p id="status" class="pencil" role="status" aria-live="polite"></p>
+    </main>
+
+    <main id="check" hidden>
+      <div class="check-head">
+        <h1>Check yourself</h1>
+        <span id="marks" class="marks" hidden></span>
       </div>
-      <p id="caption" class="caption" aria-live="polite"></p>
-      <div class="controls">
-        <button id="prev" type="button" aria-label="Previous step">‹</button>
-        <button id="playPause" class="primary" type="button">Pause</button>
-        <button id="next" type="button" aria-label="Next step">›</button>
-        <button id="replay" type="button">Replay</button>
+      <p id="asked" class="ink asked"></p>
+      <ol id="quiz" class="quiz"></ol>
+      <div class="after">
+        <button id="watchAgain" class="text-btn" type="button">Watch it again</button>
+        <button id="another" class="go" type="button">Ask another doubt</button>
       </div>
-      <div id="dots" class="dots" aria-hidden="true"></div>
-    </section>
+    </main>
 
-    <!-- 3. Check -->
-    <section id="check" class="card" hidden>
-      <h2>Check yourself</h2>
-      <div id="quiz"></div>
-      <p id="score" class="score" role="status" aria-live="polite"></p>
-      <button id="again" type="button">Explain another question</button>
-    </section>
-  </main>
+    <footer class="pencil small">
+      Demo for the iQOO Builders Cup 2026. Your phone reads the photo and Claude writes the lesson. Running the model on the phone itself comes next.
+    </footer>
+  </div>
 
-  <footer>
-    <p>Built for the iQOO Builders Cup 2026, Smart Education track. Text recognition runs on your phone. The explanation script currently comes from a cloud model; moving it on-device is the next step.</p>
-  </footer>
+  <!-- The blackboard: where the explanation is written -->
+  <section id="boardScreen" class="board" hidden aria-label="Explanation">
+    <div class="board-top">
+      <button id="closeBoard" class="chalk-btn" type="button">‹ Notebook</button>
+      <span id="notice" class="board-note" hidden>Sample lesson, no Claude key yet</span>
+    </div>
+    <canvas id="board"></canvas>
+    <p id="caption" class="caption" aria-live="polite"></p>
+    <div class="ledge" aria-hidden="true"></div>
+    <div class="tray">
+      <button id="toQuiz" class="chalk-btn solid wide" type="button" hidden>Check yourself</button>
+      <div class="tray-row">
+        <button id="prev" class="chalk-btn" type="button" aria-label="Previous step">‹</button>
+        <button id="playPause" class="chalk-btn grow" type="button">Pause</button>
+        <button id="next" class="chalk-btn" type="button" aria-label="Next step">›</button>
+        <button id="replay" class="chalk-btn" type="button">Replay</button>
+      </div>
+      <div id="dots" class="ticks" aria-hidden="true"></div>
+    </div>
+  </section>
 
   <script type="module" src="app.js"></script>
 </body>

@@ -34,5 +34,5 @@ const server = http.createServer(async (req, res) => {
 
 const port = Number(process.env.PORT) || 3000;
 server.listen(port, () => {
-  console.log(`Vivaran Lens on http://localhost:${port}  (${process.env.LLM_API_KEY ? 'model: ' + process.env.LLM_MODEL : 'sample mode, no LLM_API_KEY'})`);
+  console.log(`Vivaran Lens on http://localhost:${port}  (${process.env.ANTHROPIC_API_KEY ? 'Claude: ' + (process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5') : 'sample mode, no ANTHROPIC_API_KEY'})`);
 });
