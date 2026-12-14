@@ -24,7 +24,8 @@ assert.equal(seen.version, '2026-10-21');
 assert.equal(seen.body.model, 'm');
 assert.ok(seen.body.max_tokens > 0);
 assert.equal(seen.auth, 'Bearer k');
-assert.match(seen.body.system, /Telugu/);
+assert.match(seen.body.system, /code-mixed Telugu/);
+assert.match(seen.body.system, /both sides నుంచి 3 subtract/);
 assert.equal(seen.body.messages.length, 1);
 assert.equal(typeof seen.body.messages[0].content, 'string'); // text only when there is no photo
 assert.equal(out.source, 'model');
@@ -33,6 +34,10 @@ assert.equal(out.scene.quiz[0].answer, 2);
 assert.deepEqual(out.scene.steps[0], { heading: 'H', say: 'S', lines: [{ write: 'a = b', say: 'L' }] });
 assert.equal(out.scene.intro_say, 'I');
 assert.equal(out.scene.outro_say, 'O');
+
+// English lessons get no code-mixing rules
+await explain({ question: 'x', language: 'en' }, env, async (url, init) => { seen = JSON.parse(init.body); return modelReply(JSON.stringify(good))(); });
+assert.doesNotMatch(seen.system, /code-mixed/);
 
 // a photo is sent to Claude as a base64 image block
 await explain({ image: 'data:image/jpeg;base64,AAAA' }, env, async (url, init) => { seen = JSON.parse(init.body); return modelReply(JSON.stringify(good))(); });
