@@ -4,12 +4,13 @@ import { explain, normaliseScene } from '../lib/explain.js';
 
 const modelReply = (text, stop_reason = 'end_turn') => async () => ({ ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text }], stop_reason }) });
 const env = { ANTHROPIC_API_KEY: 'k', ANTHROPIC_MODEL: 'm', ANTHROPIC_BASE_URL: 'https://example.test/' };
-const good = { title: 'T', question: 'Q', steps: [{ heading: 'H', lines: ['a = b'], narration: 'N' }], final_answer: 'a', quiz: [{ q: 'q?', options: ['1', '2', '3', '4'], answer: 2, explain: 'e' }] };
+const good = { title: 'T', question: 'Q', intro_say: 'I', steps: [{ heading: 'H', say: 'S', lines: [{ write: 'a = b', say: 'L' }] }], final_answer: 'a', outro_say: 'O', quiz: [{ q: 'q?', options: ['1', '2', '3', '4'], answer: 2, explain: 'e' }] };
 
 // sample mode needs no key and no network
 let out = await explain({ question: 'anything' }, {});
 assert.equal(out.source, 'sample');
 assert.ok(out.scene.steps.length >= 3);
+assert.ok(out.scene.steps.every((s) => s.say && s.lines.every((l) => l.write && l.say)));
 
 // empty input is rejected
 await assert.rejects(() => explain({}, {}), (e) => e.status === 400);
@@ -29,6 +30,9 @@ assert.equal(typeof seen.body.messages[0].content, 'string'); // text only when 
 assert.equal(out.source, 'model');
 assert.equal(out.language, 'te');
 assert.equal(out.scene.quiz[0].answer, 2);
+assert.deepEqual(out.scene.steps[0], { heading: 'H', say: 'S', lines: [{ write: 'a = b', say: 'L' }] });
+assert.equal(out.scene.intro_say, 'I');
+assert.equal(out.scene.outro_say, 'O');
 
 // a photo is sent to Claude as a base64 image block
 await explain({ image: 'data:image/jpeg;base64,AAAA' }, env, async (url, init) => { seen = JSON.parse(init.body); return modelReply(JSON.stringify(good))(); });
@@ -44,7 +48,7 @@ await assert.rejects(() => explain({ question: 'x' }, env, modelReply(JSON.strin
 
 // normalisation: bad shapes are repaired or dropped
 const n = normaliseScene({ steps: [{ lines: 'single line', narration: 5 }, {}], quiz: [{ q: 'q', options: ['a', 'b'], answer: 9 }, { q: '', options: [] }] }, 'fallback');
-assert.deepEqual(n.steps, [{ heading: '', lines: ['single line'], narration: '5' }]);
+assert.deepEqual(n.steps, [{ heading: '', say: '5', lines: [{ write: 'single line', say: '' }] }]); // older shape still accepted
 assert.equal(n.quiz.length, 1);
 assert.equal(n.quiz[0].answer, 0);
 assert.equal(n.question, 'fallback');

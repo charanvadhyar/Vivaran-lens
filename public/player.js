@@ -1,11 +1,16 @@
-// SlatePlayer: writes a lesson onto the dark Math Notes slate, frame after frame, and narrates it
-// with the phone's own speech engine. Frames append vertically; the view follows the writing.
+// SlatePlayer: writes a lesson onto the dark Math Notes slate and narrates it with the phone's own
+// speech engine. A frame (the problem, a step, the answer) is made of beats: one heading or one board
+// line, written while its own sentence is spoken, the way a teacher talks while the chalk moves.
 const SPEECH_LANG = { en: 'en-IN', hi: 'hi-IN', te: 'te-IN', ta: 'ta-IN' };
 const INK = { amber: '#FFB800', white: '#F6F7F9', label: 'rgba(255,255,255,.45)', rule: 'rgba(255,255,255,.07)', aura: '#FFF9E6' };
 const GLOW = { [INK.amber]: ['rgba(255,184,0,.28)', 14], [INK.white]: ['rgba(246,247,249,.12)', 10] };
 const SCRIPT = '"Kalam", "Noto Sans Telugu", "Noto Sans Devanagari", "Kavivanar", "Noto Sans Tamil", cursive, sans-serif';
 const CHROME = '"Plus Jakarta Sans", "Inter", system-ui, sans-serif';
-const CHAR_MS = 32;     // writing speed
+const CHAR_MS = 32;     // fastest writing speed
+const SLOW_CHAR_MS = 95; // slowest: writing stretches towards the length of the spoken sentence
+const SPEECH_RATE = 0.9; // a little slower than default, for a classroom pace
+const BEAT_PAUSE = 550;  // breath after each line
+const STEP_PAUSE = 1100; // longer pause before the next step
 const BOX_MS = 340;     // four strokes around the final answer
 
 export class SlatePlayer {
@@ -15,7 +20,8 @@ export class SlatePlayer {
     this.cb = { onStep, onCaption, onEnd, onState };
     this.frames = [];
     this.index = 0;
-    this.chars = 0;         // characters of the current frame written so far
+    this.beat = 0;          // which beat of the current frame is being written
+    this.chars = 0;         // characters of the current beat written so far
     this.box = 0;           // 0..1 progress of the answer box
     this.scroll = 0;
     this.playing = false;
@@ -38,10 +44,22 @@ export class SlatePlayer {
     this.stopSpeech();
     this.lang = lang;
     this.frames = [];
-    if (scene.question) this.frames.push({ kind: 'intro', label, lines: [scene.question], narration: '', caption: scene.question });
-    for (const s of scene.steps) this.frames.push({ kind: 'step', heading: s.heading, lines: s.lines, narration: s.narration });
-    if (scene.final_answer) this.frames.push({ kind: 'answer', lines: [scene.final_answer], narration: '', caption: scene.final_answer });
-    this.index = 0; this.chars = 0; this.box = 0; this.scroll = 0; this.frameDone = false;
+    if (scene.question) {
+      this.frames.push({ kind: 'intro', label, beats: [{ lines: [scene.question], say: scene.intro_say || '', caption: scene.intro_say || scene.question }] });
+    }
+    for (const st of scene.steps) {
+      this.frames.push({
+        kind: 'step',
+        beats: [
+          { heading: st.heading, say: st.say || '' },
+          ...st.lines.map((l) => (typeof l === 'string' ? { lines: [l], say: '' } : { lines: [l.write], say: l.say || '' })),
+        ],
+      });
+    }
+    if (scene.final_answer) {
+      this.frames.push({ kind: 'answer', beats: [{ lines: [scene.final_answer], say: scene.outro_say || '', caption: scene.outro_say || scene.final_answer }] });
+    }
+    this.index = 0; this.beat = 0; this.chars = 0; this.box = 0; this.scroll = 0; this.frameDone = false;
     this.resize();
   }
 
@@ -49,7 +67,8 @@ export class SlatePlayer {
     if (!this.frames.length) return;
     this.playing = true;
     this.cb.onState(true);
-    this.startFrame(this.atEnd ? 0 : this.index);
+    if (this.atEnd) this.startFrame(0);
+    else this.startBeat();            // resume from the line that was being written
   }
 
   pause() {
@@ -66,35 +85,45 @@ export class SlatePlayer {
   setVoice(on) { this.voice = on; if (!on) this.stopSpeech(); }
 
   startFrame(i) {
-    const token = ++this.token;
     this.index = i;
-    const frame = this.frames[i];
-    this.chars = 0; this.box = 0; this.frameDone = false;
-    this.total = frame.rows.reduce((n, r) => n + (r.instant ? 0 : r.text.length), 0);
-    this.started = performance.now();
-    this.writeMs = this.reduced ? 0 : (this.total * CHAR_MS) / this.speed;
-    this.boxMs = frame.kind === 'answer' && !this.reduced ? BOX_MS / this.speed : 0;
-    this.holdMs = (frame.kind === 'step' ? 500 : 1100) / this.speed;
-    this.speechDone = false;
+    this.beat = 0;
+    this.frameDone = false;
     this.cb.onStep(i, this.frames.length);
-    this.cb.onCaption(frame.narration || frame.caption || '');
+    this.startBeat();
+  }
+
+  startBeat() {
+    const token = ++this.token;
+    const frame = this.frames[this.index];
+    const beat = frame.beats[this.beat];
+    const lastBeat = this.beat === frame.beats.length - 1;
+    this.chars = 0; this.box = 0;
+    this.total = frame.rows.reduce((n, r) => n + (r.beat === this.beat && !r.instant ? r.text.length : 0), 0);
+    this.started = performance.now();
+    // Silent reading time for the sentence; also the target the writing is stretched towards.
+    const readMs = beat.say ? Math.max(1500, beat.say.length * 62) : 0;
+    const writeMs = Math.min(Math.max(this.total * CHAR_MS, readMs * 0.75), this.total * SLOW_CHAR_MS);
+    this.writeMs = this.reduced ? 0 : writeMs / this.speed;
+    this.boxMs = frame.kind === 'answer' && lastBeat && !this.reduced ? BOX_MS / this.speed : 0;
+    this.holdMs = (lastBeat ? STEP_PAUSE : BEAT_PAUSE) / this.speed;
+    this.speechDone = false;
+    this.cb.onCaption(beat.say || beat.caption || '');
     this.stopSpeech();
 
     const done = () => { if (token === this.token) this.speechDone = true; };
-    // With no voice, hold each step for a silent reading time instead.
-    const readMs = frame.narration ? Math.max(1600, frame.narration.length * 58) / this.speed : 0;
-    if (this.voice && this.speechAvailable && frame.narration) {
-      const u = new SpeechSynthesisUtterance(frame.narration);
+    const silent = readMs / this.speed;
+    if (this.voice && this.speechAvailable && beat.say) {
+      const u = new SpeechSynthesisUtterance(beat.say);
       u.lang = SPEECH_LANG[this.lang] || 'en-IN';
-      const match = speechSynthesis.getVoices().find((v) => v.lang?.replace('_', '-').toLowerCase().startsWith(u.lang.slice(0, 2)));
-      if (match) u.voice = match;
-      u.rate = Math.min(2, 0.98 * this.speed);
+      const voice = pickVoice(u.lang);
+      if (voice) u.voice = voice;
+      u.rate = Math.min(2, SPEECH_RATE * this.speed);
       u.onend = done;
-      u.onerror = () => setTimeout(done, readMs);   // no voice pack, or narration switched off
+      u.onerror = () => setTimeout(done, silent);   // no voice pack, or narration switched off
       speechSynthesis.speak(u);
-      setTimeout(done, readMs * 2 + 5000);          // some Android builds never fire onend
+      setTimeout(done, silent * 2.5 + 6000);        // some Android builds never fire onend
     } else {
-      setTimeout(done, readMs);
+      setTimeout(done, silent);
     }
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(this.tick);
@@ -102,12 +131,14 @@ export class SlatePlayer {
 
   tick(now) {
     if (!this.playing) return;
+    const frame = this.frames[this.index];
     const elapsed = now - this.started;
     this.chars = this.writeMs ? Math.min(this.total, Math.floor((elapsed / this.writeMs) * this.total)) : this.total;
     this.box = this.boxMs ? Math.max(0, Math.min(1, (elapsed - this.writeMs) / this.boxMs)) : (this.chars >= this.total ? 1 : 0);
     this.draw(false);
     const written = elapsed >= this.writeMs + this.boxMs;
     if (written && this.speechDone && elapsed >= this.writeMs + this.boxMs + this.holdMs) {
+      if (this.beat < frame.beats.length - 1) { this.beat++; this.startBeat(); return; }
       this.frameDone = true;
       if (this.index < this.frames.length - 1) { this.startFrame(this.index + 1); return; }
       this.playing = false;
@@ -149,21 +180,22 @@ export class SlatePlayer {
         ctx.letterSpacing = '0px';
       };
       if (frame.kind === 'intro') {
-        add(frame.label.toUpperCase(), `600 10.5px ${CHROME}`, INK.label, 14, 0, { instant: true, spacing: '1px' });
+        add(frame.label.toUpperCase(), `600 10.5px ${CHROME}`, INK.label, 14, 0, { instant: true, spacing: '1px', beat: 0 });
         y += 2;
-        for (const line of frame.lines) add(line, `700 22px ${SCRIPT}`, INK.white, 30);
+        for (const line of frame.beats[0].lines) add(line, `700 22px ${SCRIPT}`, INK.white, 30, 0, { beat: 0 });
         y += 16;
         frame.ruleY = y;
       } else if (frame.kind === 'step') {
         y += 20;
-        add(frame.heading, `700 19.5px ${SCRIPT}`, INK.amber, 27);
-        y += 4;
-        for (const line of frame.lines) add(line, `400 21px ${SCRIPT}`, INK.white, 34, 14, { spacing: '0.5px' });
+        frame.beats.forEach((beat, bi) => {
+          if (beat.heading !== undefined) { add(beat.heading, `700 19.5px ${SCRIPT}`, INK.amber, 27, 0, { beat: bi }); y += 4; }
+          for (const line of beat.lines || []) add(line, `400 21px ${SCRIPT}`, INK.white, 34, 14, { spacing: '0.5px', beat: bi });
+        });
       } else {
         y += 28;
         const top = y;
         y += 12;
-        for (const line of frame.lines) add(line, `700 24px ${SCRIPT}`, INK.white, 36, 24, { spacing: '0.5px' });
+        for (const line of frame.beats[0].lines) add(line, `700 24px ${SCRIPT}`, INK.white, 36, 24, { spacing: '0.5px', beat: 0 });
         y += 20;
         frame.boxRect = { x: 0, y: top, w: Math.min(maxWidth, Math.max(...frame.rows.map((r) => r.width)) + 48), h: y - top };
         y += 16;
@@ -181,9 +213,13 @@ export class SlatePlayer {
     if (!current?.rows) return;
 
     // Find where the pen is, then keep it in view.
-    let budget = this.frameDone ? Infinity : this.chars;
     let penY = current.top + 30;
-    for (const row of current.rows) { if (row.instant) { penY = row.y; continue; } if (budget <= 0) break; penY = row.y; budget -= row.text.length; }
+    let budget = this.chars;
+    for (const row of current.rows) {
+      if (this.frameDone || row.instant || row.beat < this.beat) { penY = row.y; continue; }
+      if (row.beat > this.beat || budget <= 0) break;
+      penY = row.y; budget -= row.text.length;
+    }
     if (current.kind === 'answer' && (this.box > 0 || this.frameDone)) penY = current.boxRect.y + current.boxRect.h;
     const target = Math.max(0, penY + 56 - h);
     this.scroll = settle || this.reduced ? target : this.scroll + (target - this.scroll) * 0.22;
@@ -194,11 +230,12 @@ export class SlatePlayer {
     this.frames.forEach((frame, fi) => {
       if (fi > this.index) return;
       const complete = fi < this.index || this.frameDone;
-      let left = complete ? Infinity : this.chars;
+      let left = this.chars;
       for (const row of frame.rows) {
-        if (!row.instant && left <= 0) break;
-        const shown = row.instant || left >= row.text.length ? row.text : row.text.slice(0, left);
-        if (!row.instant) left -= row.text.length;
+        const whole = complete || row.instant || row.beat < this.beat;
+        if (!whole && (row.beat > this.beat || left <= 0)) break;
+        const shown = whole || left >= row.text.length ? row.text : row.text.slice(0, left);
+        if (!whole) left -= row.text.length;
         ctx.font = row.font;
         ctx.letterSpacing = row.spacing || '0px';
         ctx.fillStyle = row.color;
@@ -206,10 +243,10 @@ export class SlatePlayer {
         ctx.shadowColor = glow ? glow[0] : 'transparent';
         ctx.shadowBlur = glow ? glow[1] : 0;
         ctx.fillText(shown, row.x, row.y);
-        if (fi === this.index && !row.instant && left < 0) pen = { x: row.x + ctx.measureText(shown).width, y: row.y };
+        if (!whole && left < 0) pen = { x: row.x + ctx.measureText(shown).width, y: row.y };
       }
       ctx.shadowBlur = 0; ctx.letterSpacing = '0px';
-      if (frame.kind === 'intro' && (complete || this.chars >= this.total)) {
+      if (frame.kind === 'intro' && (complete || this.beat > 0 || this.chars >= this.total)) {
         ctx.fillStyle = INK.rule;
         ctx.fillRect(0, frame.ruleY, Math.min(w - this.pad * 2, 640), 1);
       }
@@ -227,6 +264,16 @@ export class SlatePlayer {
       ctx.shadowBlur = 0;
     }
   }
+}
+
+// Prefer the most natural-sounding installed voice for the language; phones often ship a robotic default.
+function pickVoice(lang) {
+  const two = lang.slice(0, 2).toLowerCase();
+  const voices = speechSynthesis.getVoices().filter((v) => v.lang?.replace('_', '-').toLowerCase().startsWith(two));
+  if (!voices.length) return null;
+  const score = (v) => (/natural|neural|enhanced|premium|wavenet/i.test(v.name) ? 4 : 0) + (/google/i.test(v.name) ? 2 : 0)
+    + (v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase() ? 1 : 0) + (/compact|espeak/i.test(v.name) ? -3 : 0);
+  return voices.sort((a, b) => score(b) - score(a))[0];
 }
 
 // Four sequential hand-set strokes: top, right, bottom, left. Each is a shallow curve, not a ruled line.

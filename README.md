@@ -76,17 +76,27 @@ dev-server.js       local server, same API
 test/               server logic checks
 ```
 
-The scene format the model returns, and the player draws:
+The lesson format Claude returns, and the player draws. Every board line carries its own spoken sentence, so the player writes one line while that sentence is read, pauses, then moves on:
 
 ```json
 {
   "title": "Eigenvalues of a 2×2 matrix",
   "question": "Find the eigenvalues of A = [[2, 1], [1, 2]].",
-  "steps": [{ "heading": "Characteristic equation", "lines": ["det(A − λI) = 0"], "narration": "…" }],
+  "intro_say": "What is given, what is asked, and the idea we will use.",
+  "steps": [
+    {
+      "heading": "Characteristic equation",
+      "say": "Why we do this step, before any working.",
+      "lines": [{ "write": "det(A − λI) = 0", "say": "What is being written and the reason for it." }]
+    }
+  ],
   "final_answer": "λ = 1 and λ = 3",
+  "outro_say": "The answer, then the method in one line.",
   "quiz": [{ "q": "…", "options": ["…", "…", "…", "…"], "answer": 1, "explain": "…" }]
 }
 ```
+
+Pacing lives at the top of `public/player.js` (`SPEECH_RATE`, `BEAT_PAUSE`, `STEP_PAUSE`, `SLOW_CHAR_MS`); the teaching rules live in `systemPrompt` in `lib/explain.js`.
 
 ## Prior work and credits
 
