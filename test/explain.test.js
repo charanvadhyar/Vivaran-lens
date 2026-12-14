@@ -25,7 +25,7 @@ assert.equal(seen.body.model, 'm');
 assert.ok(seen.body.max_tokens > 0);
 assert.equal(seen.auth, 'Bearer k');
 assert.match(seen.body.system, /code-mixed Telugu/);
-assert.match(seen.body.system, /ఇప్పుడు we subtract 3 from both sides/);
+assert.match(seen.body.system, /both sides నుంచి 3 subtract చేద్దాం/);
 assert.equal(seen.body.messages.length, 1);
 assert.equal(typeof seen.body.messages[0].content, 'string'); // text only when there is no photo
 assert.equal(out.source, 'model');
