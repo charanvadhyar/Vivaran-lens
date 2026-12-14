@@ -1,0 +1,13 @@
+{
+  "name": "vivaran-lens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Point your phone at a doubt, get a narrated animated explanation in your language. iQOO Builders Cup 2026, Smart Education.",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env dev-server.js",
+    "test": "node test/explain.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}

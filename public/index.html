@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d10">
+  <title>Vivaran Lens: point at a doubt, get an animated explanation</title>
+  <meta name="description" content="Photograph a textbook question and watch a short narrated blackboard explanation in your language.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="dot" aria-hidden="true"></span>Vivaran Lens</div>
+    <span class="tag">early demo</span>
+  </header>
+
+  <main>
+    <!-- 1. Capture -->
+    <section id="capture" class="card">
+      <h1>Stuck on a problem?</h1>
+      <p class="lead">Point your phone at it. Get a short narrated blackboard explanation in your language, then check yourself.</p>
+
+      <label class="snap" for="photo">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9Zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg>
+        <span id="snapLabel">Photograph the question</span>
+      </label>
+      <input id="photo" type="file" accept="image/*" capture="environment" hidden>
+
+      <figure id="previewWrap" hidden>
+        <img id="preview" alt="Your photo of the question">
+        <figcaption id="ocrStatus" role="status" aria-live="polite"></figcaption>
+      </figure>
+
+      <label class="field" for="question">Question <span class="hint">edit if the camera misread something, or just type it</span></label>
+      <textarea id="question" rows="4" maxlength="2000" placeholder="e.g. Find the eigenvalues of A = [[2, 1], [1, 2]]"></textarea>
+
+      <div class="row">
+        <label class="field grow" for="language">Explain in
+          <select id="language">
+            <option value="en">English</option>
+            <option value="te">తెలుగు (Telugu)</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="ta">தமிழ் (Tamil)</option>
+          </select>
+        </label>
+        <label class="check"><input id="voice" type="checkbox" checked> Voice</label>
+      </div>
+
+      <button id="go" class="primary" type="button">Explain it</button>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- 2. Watch -->
+    <section id="watch" class="card" hidden>
+      <p id="notice" class="notice" hidden></p>
+      <div class="board-wrap">
+        <canvas id="board" aria-label="Animated explanation"></canvas>
+      </div>
+      <p id="caption" class="caption" aria-live="polite"></p>
+      <div class="controls">
+        <button id="prev" type="button" aria-label="Previous step">‹</button>
+        <button id="playPause" class="primary" type="button">Pause</button>
+        <button id="next" type="button" aria-label="Next step">›</button>
+        <button id="replay" type="button">Replay</button>
+      </div>
+      <div id="dots" class="dots" aria-hidden="true"></div>
+    </section>
+
+    <!-- 3. Check -->
+    <section id="check" class="card" hidden>
+      <h2>Check yourself</h2>
+      <div id="quiz"></div>
+      <p id="score" class="score" role="status" aria-live="polite"></p>
+      <button id="again" type="button">Explain another question</button>
+    </section>
+  </main>
+
+  <footer>
+    <p>Built for the iQOO Builders Cup 2026, Smart Education track. Text recognition runs on your phone. The explanation script currently comes from a cloud model; moving it on-device is the next step.</p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
